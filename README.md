@@ -1,19 +1,14 @@
 # FPGA protocol analyser and streaming validation engine
 
-Hardware receiver, decoder and monitor for the packet stream produced by
-[`stm32-fpga-validation-platform`](https://github.com/midulanmathi/stm32-fpga-validation-platform).
-
-This is the second stage of that project. Stage 1 builds the device that emits the
-frames; this repo builds the hardware that receives, checks and accounts for them.
+This is the hardware receiver, decoder and monitor for the packet stream from [`stm32-fpga-validation-platform`](https://github.com/midulanmathi/stm32-fpga-validation-platform). Stage 1 builds the device that emits the frames. Stage 2 builds the hardware that receives, checks and accounts for them.
 
 ## Why
 
-A UART receiver on its own decodes characters, not application packets. Framing,
-sequencing and checksum verification are separate logic and are the part worth
-getting right. This repo exists to build that logic against a testbench first,
-then against the real board.
+A UART receiver decodes characters, not application packets. Packet logic handles framing, sequencing and checksum verification. I start with a testbench for that logic, then move to the board.
 
 ## Subsystem
+
+The design splits the receive path into four blocks:
 
 | stage | responsibility |
 |---|---|
@@ -24,19 +19,15 @@ then against the real board.
 
 ## Design decisions
 
-**Overflow policy: drop-newest.** An incoming UART byte stream cannot be paused
-when the FIFO fills unless flow control is added, so the FIFO drops the newest
-arrival and increments an overflow counter. The behaviour is asserted by the
-testbench rather than left implicit.
+Without flow control, the incoming UART byte stream cannot pause when the FIFO fills. The FIFO drops the newest arrival and increments an overflow counter. The testbench must check both the drop and the counter increment.
 
-**Sequence gaps are counted, not inferred.** The decoder compares each sequence
-number against the previous one. Gaps and duplicates each have their own counter,
-so a lost frame is reported instead of being silently renumbered.
+The decoder compares each sequence number with the previous one. Gaps and duplicates have separate counters, so the monitor reports a lost frame instead of silently renumbering the stream.
 
 ## Verification
 
-`tb/` holds a cocotb testbench driven by an independent Python model of the frame
-format, so stimulus does not come from the DUT's own assumptions. Coverage:
+Use an independent Python model of the frame format to drive the cocotb testbench in `tb/`. The DUT's logic should not define its own stimulus.
+
+Test cases:
 
 - baud mismatch within and outside tolerance
 - framing errors and mid-frame break
@@ -44,7 +35,7 @@ format, so stimulus does not come from the DUT's own assumptions. Coverage:
 - sequence gap and duplicate injection
 - CRC corruption at every bit position
 
-Run:
+Simulation commands:
 
 ```
 python -m venv .venv && . .venv/bin/activate
@@ -52,12 +43,10 @@ pip install -r tests/requirements.txt
 make sim
 ```
 
-## Status
+## Roadmap
 
-- [ ] UART receiver
-- [ ] Packet decoder with CRC verification
-- [ ] FIFO with drop-newest overflow and counter
-- [ ] Protocol monitor
-- [ ] cocotb testbench and full regression
-- [ ] Quartus fit, timing closure at 100 MHz on MAX 10
-- [ ] Measured resource use, slack, max sustainable rate and latency
+- [ ] Build the UART receiver and packet decoder with CRC verification.
+- [ ] Add the drop-newest FIFO and overflow counter, then the protocol monitor.
+- [ ] Run the full cocotb regression.
+
+On MAX 10, the hardware target is Quartus fit and timing closure at 100 MHz, with measurements for resource use, slack, maximum sustainable rate and latency.
