@@ -1,0 +1,17 @@
+# build / simulation
+build/
+sim_build/
+*.vcd
+*.fst
+*.gtkwave
+results.xml
+__pycache__/
+*.pyc
+.venv/
+# quartus
+db/
+incremental_db/
+output_files/
+*.qpf.*
+*.sof
+*.pof
